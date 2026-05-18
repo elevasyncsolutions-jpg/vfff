@@ -1,0 +1,113 @@
+<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Solana Dream Engine V13 Login Fixed</title><style>
+body{margin:0;background:#07080d;color:#eaf2ff;font-family:Inter,system-ui,Arial} .wrap{max-width:1180px;margin:auto;padding:24px}.card{background:#101521;border:1px solid #253149;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 40px #0006}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.muted{color:#9fb0c9}.bad{color:#ff7b7b}.good{color:#52ffa8}.warn{color:#ffd166}button{background:#2b72ff;color:white;border:0;border-radius:12px;padding:11px 14px;font-weight:800;margin:4px;cursor:pointer}button.danger{background:#d91d45}button.gray{background:#29354d}input{background:#0b0f18;color:#fff;border:1px solid #33405e;border-radius:12px;padding:12px;width:100%;box-sizing:border-box}pre{white-space:pre-wrap;word-break:break-word;background:#080b12;border-radius:12px;padding:12px;color:#cbd7f0;max-height:320px;overflow:auto}.pill{display:inline-block;border:1px solid #3a4c70;border-radius:999px;padding:6px 10px;margin:3px}.candidate{border-left:4px solid #3a4c70}.candidate.ok{border-left-color:#52ffa8}a{color:#7ab0ff}</style></head><body><div class="wrap">
+<h1>Solana Dream Engine V13 Login Fixed</h1><p class="muted">Clean micro-wallet admin. No fake trading: if hot wallet/private key is missing or DRY_RUN is true, it says so clearly.</p>
+<div id="login" class="card"><h2>Login</h2><input id="pw" type="password" placeholder="Password"><button onclick="doLogin()">Enter Engine</button><p id="loginMsg" class="bad"></p></div>
+<div id="app" style="display:none">
+ <div class="grid">
+  <div class="card"><h3>Mode</h3><div id="mode"></div><button onclick="api('/api/start')">Start</button><button class="gray" onclick="api('/api/stop')">Stop</button><button class="danger" onclick="api('/api/panic')">Panic</button><button onclick="api('/api/resume')">Resume</button></div>
+  <div class="card"><h3>Wallet</h3><div id="wallet"></div><button onclick="api('/api/payout')">Manual Payout</button></div>
+  <div class="card"><h3>Actions</h3><button onclick="api('/api/scan')">Scan Now</button><button onclick="api('/api/poll-wallets')">Poll Wallets</button><button class="gray" onclick="load()">Refresh</button></div>
+ </div>
+ <div class="card"><h2>Top Candidates</h2><div id="candidates"></div></div>
+ <div class="grid"><div class="card"><h2>Alerts</h2><pre id="alerts"></pre></div><div class="card"><h2>Wallet Events</h2><pre id="events"></pre></div></div>
+ <div class="card"><h2>Raw Status</h2><pre id="raw"></pre></div>
+</div></div><script>
+const $ = (id) => document.getElementById(id);
+let refreshTimer = null;
+
+function showLogin(msg='') {
+  $('login').style.display = 'block';
+  $('app').style.display = 'none';
+  $('loginMsg').textContent = msg;
+}
+
+function showApp() {
+  $('login').style.display = 'none';
+  $('app').style.display = 'block';
+}
+
+async function doLogin() {
+  const password = $('pw').value.trim();
+  $('loginMsg').textContent = 'Checking...';
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ password })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      showLogin('Wrong password or server rejected login. Check APP_PASSWORD in Railway.');
+      return;
+    }
+    showApp();
+    await load();
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(load, 8000);
+  } catch (e) {
+    showLogin('Login request failed: ' + e.message);
+  }
+}
+
+async function api(path, body = {}) {
+  try {
+    const r = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    });
+    const j = await r.json().catch(() => ({}));
+    alert((j.ok ? 'OK' : 'ERROR') + '\n' + JSON.stringify(j, null, 2).slice(0, 900));
+    await load();
+  } catch (e) {
+    alert('REQUEST FAILED\n' + e.message);
+  }
+}
+
+function badge(txt, cls = '') {
+  return `<span class="pill ${cls}">${txt}</span>`;
+}
+
+async function load() {
+  try {
+    const r = await fetch('/api/status', { credentials: 'same-origin' });
+    if (r.status === 401) {
+      showLogin('Login required.');
+      return;
+    }
+    const j = await r.json();
+    showApp();
+    const c = j.cfg || {}, s = j.state || {};
+
+    $('mode').innerHTML = [
+      badge(c.dryRun ? 'DRY RUN' : 'REAL MODE', c.dryRun ? 'warn' : 'good'),
+      badge(c.autoTrading ? 'AUTO ON' : 'AUTO OFF', c.autoTrading ? 'good' : 'bad'),
+      badge(s.running ? 'RUNNING' : 'STOPPED', s.running ? 'good' : 'bad'),
+      badge(s.panic ? 'PANIC' : 'NO PANIC', s.panic ? 'bad' : 'good')
+    ].join('') + `<p class="muted">maxTradeSol ${c.maxTradeSol} · reserve ${c.reserveSol} · minScore ${c.minScore}</p>`;
+
+    $('wallet').innerHTML = `<p>Hot wallet: <b class="${c.hotWallet ? 'good' : 'bad'}">${c.hotWallet || 'missing'}</b></p><p>Balance: <b>${c.hotBalanceSol ?? 'null'}</b> SOL</p><p>Payout: <b>${c.payoutWallet || 'missing'}</b></p>`;
+
+    $('candidates').innerHTML = (s.candidates || []).slice(0, 12).map(x => `<div class="card candidate ${x.accepted ? 'ok' : ''}"><b>${x.symbol || '?'} score ${x.score}</b> ${badge(x.decision, x.accepted ? 'good' : 'bad')}<p class="muted">${x.dexId || ''} · liq $${Math.round(x.liq || 0)} · vol5 $${Math.round(x.vol5 || 0)} · mcap $${Math.round(x.mcap || 0)} · age ${Math.round(x.ageMin || 0)}m · buy/sell ${Number(x.buySell || 0).toFixed(2)}</p><p>${(x.reasons || []).join(', ') || 'ready'}</p><p><a href="${x.url}" target="_blank">Open chart</a></p><button onclick="api('/api/buy',{id:'${x.id}'})">Buy / Dry-run</button></div>`).join('') || '<p class="muted">No candidates yet.</p>';
+
+    $('alerts').textContent = (s.alerts || []).map(a => `${a.t} ${a.icon} ${a.title}\n${a.msg}`).join('\n\n');
+    $('events').textContent = (s.events || []).map(e => `${e.t} ${e.wallet || ''}\n${e.url || ''}`).join('\n\n');
+    $('raw').textContent = JSON.stringify(j, null, 2);
+  } catch (e) {
+    showLogin('Status failed: ' + e.message);
+  }
+}
+
+window.doLogin = doLogin;
+window.api = api;
+window.load = load;
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('pw').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doLogin();
+  });
+  load();
+});
+</script></body></html>

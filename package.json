@@ -1,0 +1,17 @@
+{
+  "name": "solana-dream-engine-v14-deep-wallet-tracker",
+  "version": "14.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

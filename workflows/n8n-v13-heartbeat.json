@@ -1,0 +1,10 @@
+{
+  "name": "SDE V13 Micro Heartbeat",
+  "nodes": [
+    {"parameters":{"rule":{"interval":[{"field":"minutes","minutesInterval":5}]}},"id":"cron","name":"Every 5 minutes","type":"n8n-nodes-base.scheduleTrigger","typeVersion":1.2,"position":[0,0]},
+    {"parameters":{"method":"POST","url":"={{$env.RAILWAY_APP_URL + '/api/scan'}}","sendHeaders":true,"headerParameters":{"parameters":[{"name":"Cookie","value":"={{'sde_session=' + $env.SDE_SESSION_COOKIE}}"}]},"options":{}},"id":"scan","name":"Force Scan","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[220,0]}
+  ],
+  "connections":{"Every 5 minutes":{"main":[[{"node":"Force Scan","type":"main","index":0}]]}},
+  "active":false,
+  "settings":{}
+}
